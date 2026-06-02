@@ -364,7 +364,8 @@
 
     <script>
       const METHODS = ["ICBC", "Mpay", "Boc", "Losu", "UE", "Alipay"];
-      const STORAGE_KEY = "coupon_demo_v1";
+      const STORAGE_KEY = "coupon_demo_v1"; // 離線備用
+      const API_URL = "/api/state";
 
       /** @type {{[method: string]: {vouchers: Array<{amount: string, used: boolean}>}}} */
       let state = {};
@@ -382,14 +383,7 @@
         el.textContent = text;
       }
 
-      function loadState(){
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if(raw){
-          try{
-            const parsed = JSON.parse(raw);
-            if(parsed && typeof parsed === "object") state = parsed;
-          }catch(e){ /* ignore */ }
-        }
+      function ensureSchema(){
         // ensure schema for all methods
         for(const m of METHODS){
           if(!state[m]) state[m] = { vouchers: [] };
@@ -408,11 +402,53 @@
         }
       }
 
-      function saveState(){
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        dirty = false;
-        lastSavedAt = new Date();
-        setStatus(`已儲存（${nowTimeStr()}）`);
+      function loadStateFromLocal(){
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){
+          try{
+            const parsed = JSON.parse(raw);
+            if(parsed && typeof parsed === "object") state = parsed;
+          }catch(e){ /* ignore */ }
+        }
+        ensureSchema();
+      }
+
+      async function loadStateFromServer(){
+        const r = await fetch(API_URL, { method: "GET", headers: { "Accept": "application/json" }});
+        if(!r.ok) throw new Error("server not ok");
+        const j = await r.json();
+        if(j && j.ok){
+          if(j.data && typeof j.data === "object") state = j.data;
+          else state = {};
+          ensureSchema();
+          // 同步一份到 local 作為備用
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        }
+        throw new Error("server invalid");
+      }
+
+      async function saveState(){
+        // 優先儲存到 server（KV），失敗則寫入 local 作備用
+        try{
+          const r = await fetch(API_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: state }),
+          });
+          if(!r.ok) throw new Error("server not ok");
+          const j = await r.json().catch(() => ({}));
+          if(!j || j.ok !== true) throw new Error("server invalid");
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          dirty = false;
+          lastSavedAt = new Date();
+          setStatus(`已同步到雲端（${nowTimeStr()}）`);
+        }catch(e){
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          dirty = false;
+          lastSavedAt = new Date();
+          setStatus(`雲端同步失敗，已暫存本機（${nowTimeStr()}）`);
+        }
       }
 
       function markDirty(){
@@ -615,9 +651,17 @@
       });
 
       // Init
-      loadState();
-      render();
-      setStatus("已載入（可直接輸入）");
+      (async () => {
+        try{
+          await loadStateFromServer();
+          render();
+          setStatus("已從雲端載入（可直接輸入）");
+        }catch(e){
+          loadStateFromLocal();
+          render();
+          setStatus("雲端未就緒，已從本機載入（可直接輸入）");
+        }
+      })();
     </script>
   </body>
 </html>
