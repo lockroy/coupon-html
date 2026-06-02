@@ -357,7 +357,7 @@
         </p>
         <div class="modal-actions">
           <button class="btn" id="btnCancel" type="button">取消</button>
-          <button class="btn btn-danger" id="btnConfirmClear" type="button">確定清除</button>
+          <button class="btn btn-danger" id="btnConfirm" type="button">確定</button>
         </div>
       </div>
     </div>
@@ -526,7 +526,11 @@
       const modalBackdrop = document.getElementById("modalBackdrop");
       const btnClear = document.getElementById("btnClear");
       const btnCancel = document.getElementById("btnCancel");
-      const btnConfirmClear = document.getElementById("btnConfirmClear");
+      const btnConfirm = document.getElementById("btnConfirm");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalBody = document.getElementById("modalBody");
+      let modalOnConfirm = null;
+      let lastFocusEl = null;
 
       function openModal(){
         modalBackdrop.classList.add("open");
@@ -536,10 +540,36 @@
       function closeModal(){
         modalBackdrop.classList.remove("open");
         modalBackdrop.setAttribute("aria-hidden","true");
-        btnClear.focus();
+        if(lastFocusEl && typeof lastFocusEl.focus === "function") lastFocusEl.focus();
       }
 
-      btnClear.addEventListener("click", () => openModal());
+      function openConfirm({ title, body, confirmText = "確定", confirmBtnClass = "btn btn-danger", onConfirm, focusEl }){
+        modalTitle.textContent = title;
+        modalBody.innerHTML = body;
+        btnConfirm.textContent = confirmText;
+        btnConfirm.className = confirmBtnClass;
+        modalOnConfirm = onConfirm;
+        lastFocusEl = focusEl || null;
+        openModal();
+      }
+
+      btnClear.addEventListener("click", () => openConfirm({
+        title: "確定要清除？",
+        body: `這會把所有支付方式的「劵額」與「已使用」狀態清空，支付方式清單本身不會移除。<br />
+              按 <span class="kbd">Esc</span> 可取消。`,
+        confirmText: "確定清除",
+        confirmBtnClass: "btn btn-danger",
+        onConfirm: () => {
+          // clear amounts and used flags; keep payment methods fixed
+          for(const m of METHODS){
+            state[m].vouchers = Array.from({length:3}, () => ({ amount: "", used: false }));
+          }
+          saveState();
+          render();
+          setStatus(`已清除並儲存（${nowTimeStr()}）`);
+        },
+        focusEl: btnClear
+      }));
       btnCancel.addEventListener("click", () => closeModal());
       modalBackdrop.addEventListener("click", (e) => {
         if(e.target === modalBackdrop) closeModal();
@@ -550,26 +580,33 @@
         }
       });
 
-      btnConfirmClear.addEventListener("click", () => {
-        // clear amounts and used flags; keep payment methods fixed
-        for(const m of METHODS){
-          state[m].vouchers = Array.from({length:3}, () => ({ amount: "", used: false }));
-        }
-        saveState();
-        render();
+      btnConfirm.addEventListener("click", () => {
+        const fn = modalOnConfirm;
         closeModal();
-        setStatus(`已清除並儲存（${nowTimeStr()}）`);
+        modalOnConfirm = null;
+        if(typeof fn === "function") fn();
       });
 
       // Extra actions
       document.getElementById("btnMarkAllUnused").addEventListener("click", () => {
-        for(const m of METHODS){
-          for(const v of state[m].vouchers){
-            v.used = false;
-          }
-        }
-        markDirty();
-        render();
+        const focusEl = document.getElementById("btnMarkAllUnused");
+        openConfirm({
+          title: "確定要全部改為未使用？",
+          body: `這會把所有支付方式的「已使用」狀態改回未使用，金額不會變更。<br />
+                按 <span class="kbd">Esc</span> 可取消。`,
+          confirmText: "確定更改",
+          confirmBtnClass: "btn btn-primary",
+          onConfirm: () => {
+            for(const m of METHODS){
+              for(const v of state[m].vouchers){
+                v.used = false;
+              }
+            }
+            markDirty();
+            render();
+          },
+          focusEl
+        });
       });
 
       document.getElementById("btnSave").addEventListener("click", (e) => {
