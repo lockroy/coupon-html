@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>支付劵額 Demo</title>
+    <style>
+      :root{
+        --bg: #0b1220;
+        --card: rgba(255,255,255,.06);
+        --card2: rgba(255,255,255,.08);
+        --text: rgba(255,255,255,.92);
+        --muted: rgba(255,255,255,.68);
+        --border: rgba(255,255,255,.12);
+        --danger: #ff4d4f;
+        --primary: #4c8dff;
+        --ok: #39d98a;
+        --shadow: 0 12px 30px rgba(0,0,0,.35);
+      }
+      *{ box-sizing:border-box; }
+      body{
+        margin:0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", Arial, sans-serif;
+        background:
+          radial-gradient(1200px 700px at 15% 10%, rgba(76,141,255,.18), transparent 60%),
+          radial-gradient(900px 600px at 85% 25%, rgba(57,217,138,.14), transparent 60%),
+          radial-gradient(900px 600px at 40% 95%, rgba(255,77,79,.10), transparent 60%),
+          var(--bg);
+        color: var(--text);
+      }
+      .container{
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 22px 16px 120px;
+      }
+      header{
+        display:flex;
+        align-items:flex-end;
+        justify-content:space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      h1{
+        font-size: 20px;
+        margin: 0;
+        letter-spacing:.3px;
+      }
+      .subtitle{
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .pill{
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,.04);
+        padding: 10px 12px;
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .grid{
+        display:grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      @media (max-width: 840px){
+        .grid{ grid-template-columns: 1fr; }
+      }
+      .method{
+        border: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.045));
+        border-radius: 16px;
+        padding: 14px;
+        box-shadow: var(--shadow);
+      }
+      .method-head{
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .method-name{
+        font-weight: 700;
+        letter-spacing:.2px;
+        font-size: 22px;
+        text-align: center;
+      }
+      .hint{
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .rows{
+        display:flex;
+        flex-direction:column;
+        gap: 10px;
+      }
+      .row{
+        border: 1px solid rgba(255,255,255,.18);
+        background: rgba(255,255,255,.095);
+        border-radius: 12px;
+        padding: 10px;
+        display:grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items:center;
+        transition: background .15s ease, opacity .15s ease, filter .15s ease;
+        box-shadow: 0 8px 18px rgba(0,0,0,.22);
+      }
+      .row.used{
+        background: rgba(0,0,0,.32);
+        border-color: rgba(255,255,255,.18);
+        opacity: .72;
+        filter: grayscale(1);
+        box-shadow: inset 4px 0 0 rgba(255,255,255,.22);
+      }
+      .left{
+        display:flex;
+        align-items:center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .label{
+        font-size: 12px;
+        color: var(--muted);
+        width: 54px;
+        flex: 0 0 auto;
+      }
+      .money{
+        display:flex;
+        align-items:center;
+        gap: 8px;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .currency{
+        color: var(--muted);
+        font-size: 12px;
+        border: 1px solid var(--border);
+        background: rgba(0,0,0,.16);
+        padding: 6px 10px;
+        border-radius: 10px;
+        flex: 0 0 auto;
+      }
+      input[type="number"]{
+        width: 100%;
+        padding: 10px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.18);
+        color: var(--text);
+        outline: none;
+      }
+      input[type="number"]:focus{
+        border-color: rgba(76,141,255,.55);
+        box-shadow: 0 0 0 3px rgba(76,141,255,.18);
+      }
+      .right{
+        display:flex;
+        align-items:center;
+        gap: 8px;
+        justify-content:flex-end;
+      }
+      .toggle{
+        display:flex;
+        align-items:center;
+        gap: 8px;
+        user-select:none;
+      }
+      .toggle span{
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .switch{
+        position: relative;
+        width: 46px;
+        height: 26px;
+        background: rgba(255,255,255,.10);
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease;
+      }
+      .switch::after{
+        content:"";
+        position:absolute;
+        top: 50%;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+        transform: translateY(-50%);
+        background: rgba(255,255,255,.82);
+        border-radius: 999px;
+        transition: left .15s ease, background .15s ease;
+      }
+      .switch[data-on="true"]{
+        background: rgba(57,217,138,.25);
+        border-color: rgba(57,217,138,.35);
+      }
+      .switch[data-on="true"]::after{
+        left: 22px;
+        background: rgba(57,217,138,.95);
+      }
+      .footer{
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 14px 16px;
+        background: linear-gradient(180deg, rgba(11,18,32,.2), rgba(11,18,32,.92));
+        border-top: 1px solid rgba(255,255,255,.10);
+        backdrop-filter: blur(10px);
+      }
+      .footer-inner{
+        max-width: 980px;
+        margin: 0 auto;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap: 12px;
+      }
+      .status{
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.2;
+      }
+      .btn{
+        appearance:none;
+        border: 1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor:pointer;
+        transition: transform .06s ease, background .15s ease, border-color .15s ease;
+        font-weight: 600;
+      }
+      .btn:hover{ background: rgba(255,255,255,.09); }
+      .btn:active{ transform: translateY(1px); }
+      .btn-danger{
+        border-color: rgba(255,77,79,.35);
+        background: rgba(255,77,79,.14);
+      }
+      .btn-danger:hover{
+        background: rgba(255,77,79,.20);
+      }
+      .btn-primary{
+        border-color: rgba(76,141,255,.35);
+        background: rgba(76,141,255,.14);
+      }
+      .btn-primary:hover{ background: rgba(76,141,255,.20); }
+      .actions{
+        display:flex;
+        gap: 10px;
+        align-items:center;
+      }
+      .small{
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .top-actions{
+        display:flex;
+        gap: 10px;
+        align-items:center;
+      }
+      .ghost-link{
+        color: rgba(255,255,255,.78);
+        text-decoration: none;
+        border: 1px solid rgba(255,255,255,.14);
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(255,255,255,.04);
+      }
+      .ghost-link:hover{
+        background: rgba(255,255,255,.07);
+      }
+      /* Modal */
+      .modal-backdrop{
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.58);
+        display:none;
+        align-items:center;
+        justify-content:center;
+        padding: 16px;
+      }
+      .modal-backdrop.open{ display:flex; }
+      .modal{
+        width: min(520px, 100%);
+        border-radius: 16px;
+        border: 1px solid rgba(255,255,255,.16);
+        background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.05));
+        box-shadow: var(--shadow);
+        padding: 14px;
+      }
+      .modal h2{
+        font-size: 16px;
+        margin: 0;
+      }
+      .modal p{
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .modal .modal-actions{
+        display:flex;
+        justify-content:flex-end;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .kbd{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12px;
+        border: 1px solid rgba(255,255,255,.16);
+        background: rgba(0,0,0,.18);
+        padding: 1px 6px;
+        border-radius: 6px;
+        color: rgba(255,255,255,.85);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <h1>支付方式 / 劵額 Demo</h1>
+          <div class="subtitle">每個支付方式包含 3 張劵；可輸入金額並標記是否已使用（已使用會灰色顯示）。</div>
+        </div>
+        <div class="top-actions">
+          <a class="ghost-link" href="#" id="btnSave">手動儲存</a>
+        </div>
+      </header>
+
+      <main class="grid" id="grid"></main>
+      <div class="small">提示：資料會自動儲存在瀏覽器（localStorage）。如要還原，請按底部「清除劵額與狀態」。</div>
+    </div>
+
+    <div class="footer" role="contentinfo" aria-label="底部操作列">
+      <div class="footer-inner">
+        <div class="status" id="statusText">尚未變更</div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btnMarkAllUnused" type="button">全部改為未使用</button>
+          <button class="btn btn-danger" id="btnClear" type="button">清除劵額與狀態</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <h2 id="modalTitle">確定要清除？</h2>
+        <p id="modalBody">
+          這會把所有支付方式的「劵額」與「已使用」狀態清空，支付方式清單本身不會移除。<br />
+          按 <span class="kbd">Esc</span> 可取消。
+        </p>
+        <div class="modal-actions">
+          <button class="btn" id="btnCancel" type="button">取消</button>
+          <button class="btn btn-danger" id="btnConfirmClear" type="button">確定清除</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const METHODS = ["ICBC", "Mpay", "Boc", "Losu", "UE", "Alipay"];
+      const STORAGE_KEY = "coupon_demo_v1";
+
+      /** @type {{[method: string]: {vouchers: Array<{amount: string, used: boolean}>}}} */
+      let state = {};
+      let dirty = false;
+      let lastSavedAt = null;
+
+      function nowTimeStr(){
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2,"0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function setStatus(text){
+        const el = document.getElementById("statusText");
+        el.textContent = text;
+      }
+
+      function loadState(){
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){
+          try{
+            const parsed = JSON.parse(raw);
+            if(parsed && typeof parsed === "object") state = parsed;
+          }catch(e){ /* ignore */ }
+        }
+        // ensure schema for all methods
+        for(const m of METHODS){
+          if(!state[m]) state[m] = { vouchers: [] };
+          if(!Array.isArray(state[m].vouchers)) state[m].vouchers = [];
+          while(state[m].vouchers.length < 3){
+            state[m].vouchers.push({ amount: "", used: false });
+          }
+          if(state[m].vouchers.length > 3){
+            state[m].vouchers = state[m].vouchers.slice(0,3);
+          }
+          // normalize
+          state[m].vouchers = state[m].vouchers.map(v => ({
+            amount: (v?.amount ?? "") + "",
+            used: !!v?.used,
+          }));
+        }
+      }
+
+      function saveState(){
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        dirty = false;
+        lastSavedAt = new Date();
+        setStatus(`已儲存（${nowTimeStr()}）`);
+      }
+
+      function markDirty(){
+        dirty = true;
+        setStatus("已變更（自動儲存中…）");
+        // debounce autosave
+        clearTimeout(markDirty._t);
+        markDirty._t = setTimeout(() => saveState(), 500);
+      }
+
+      function render(){
+        const grid = document.getElementById("grid");
+        grid.innerHTML = "";
+
+        for(const method of METHODS){
+          const card = document.createElement("section");
+          card.className = "method";
+          card.setAttribute("aria-label", `支付方式 ${method}`);
+
+          const head = document.createElement("div");
+          head.className = "method-head";
+          head.innerHTML = `<div class="method-name">${escapeHtml(method)}</div>`;
+
+          const rows = document.createElement("div");
+          rows.className = "rows";
+
+          state[method].vouchers.forEach((v, idx) => {
+            const row = document.createElement("div");
+            row.className = "row" + (v.used ? " used" : "");
+            row.dataset.method = method;
+            row.dataset.idx = String(idx);
+            row.setAttribute("role", "group");
+            row.setAttribute("aria-label", `${method} 劵${idx+1}`);
+
+            const left = document.createElement("div");
+            left.className = "left";
+
+            const label = document.createElement("div");
+            label.className = "label";
+            label.textContent = `劵${idx+1}`;
+
+            const money = document.createElement("div");
+            money.className = "money";
+
+            const input = document.createElement("input");
+            input.type = "number";
+            input.inputMode = "decimal";
+            input.min = "0";
+            input.step = "0.01";
+            input.placeholder = "請輸入金額…";
+            input.value = v.amount;
+            input.setAttribute("aria-label", `${method} 劵${idx+1} 金額`);
+            input.addEventListener("input", (e) => {
+              state[method].vouchers[idx].amount = e.target.value;
+              markDirty();
+            });
+
+            money.appendChild(input);
+
+            left.appendChild(label);
+            left.appendChild(money);
+
+            const right = document.createElement("div");
+            right.className = "right";
+
+            const toggle = document.createElement("div");
+            toggle.className = "toggle";
+            const text = document.createElement("span");
+            text.textContent = "已使用";
+            const switchBtn = document.createElement("button");
+            switchBtn.type = "button";
+            switchBtn.className = "switch";
+            switchBtn.dataset.on = v.used ? "true" : "false";
+            switchBtn.setAttribute("aria-label", `${method} 劵${idx+1} 是否已使用`);
+            switchBtn.setAttribute("aria-pressed", v.used ? "true" : "false");
+            switchBtn.addEventListener("click", () => {
+              const next = !state[method].vouchers[idx].used;
+              state[method].vouchers[idx].used = next;
+              markDirty();
+              // rerender only the row for simplicity
+              row.classList.toggle("used", next);
+              switchBtn.dataset.on = next ? "true" : "false";
+              switchBtn.setAttribute("aria-pressed", next ? "true" : "false");
+            });
+
+            toggle.appendChild(text);
+            toggle.appendChild(switchBtn);
+            right.appendChild(toggle);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            rows.appendChild(row);
+          });
+
+          card.appendChild(head);
+          card.appendChild(rows);
+          grid.appendChild(card);
+        }
+      }
+
+      function escapeHtml(str){
+        return String(str)
+          .replaceAll("&","&amp;")
+          .replaceAll("<","&lt;")
+          .replaceAll(">","&gt;")
+          .replaceAll('"',"&quot;")
+          .replaceAll("'","&#039;");
+      }
+
+      // Modal handling
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const btnClear = document.getElementById("btnClear");
+      const btnCancel = document.getElementById("btnCancel");
+      const btnConfirmClear = document.getElementById("btnConfirmClear");
+
+      function openModal(){
+        modalBackdrop.classList.add("open");
+        modalBackdrop.setAttribute("aria-hidden","false");
+        btnCancel.focus();
+      }
+      function closeModal(){
+        modalBackdrop.classList.remove("open");
+        modalBackdrop.setAttribute("aria-hidden","true");
+        btnClear.focus();
+      }
+
+      btnClear.addEventListener("click", () => openModal());
+      btnCancel.addEventListener("click", () => closeModal());
+      modalBackdrop.addEventListener("click", (e) => {
+        if(e.target === modalBackdrop) closeModal();
+      });
+      window.addEventListener("keydown", (e) => {
+        if(e.key === "Escape" && modalBackdrop.classList.contains("open")){
+          closeModal();
+        }
+      });
+
+      btnConfirmClear.addEventListener("click", () => {
+        // clear amounts and used flags; keep payment methods fixed
+        for(const m of METHODS){
+          state[m].vouchers = Array.from({length:3}, () => ({ amount: "", used: false }));
+        }
+        saveState();
+        render();
+        closeModal();
+        setStatus(`已清除並儲存（${nowTimeStr()}）`);
+      });
+
+      // Extra actions
+      document.getElementById("btnMarkAllUnused").addEventListener("click", () => {
+        for(const m of METHODS){
+          for(const v of state[m].vouchers){
+            v.used = false;
+          }
+        }
+        markDirty();
+        render();
+      });
+
+      document.getElementById("btnSave").addEventListener("click", (e) => {
+        e.preventDefault();
+        saveState();
+      });
+
+      // Init
+      loadState();
+      render();
+      setStatus("已載入（可直接輸入）");
+    </script>
+  </body>
+</html>
